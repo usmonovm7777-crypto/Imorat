@@ -1,0 +1,8 @@
+# Quriliş Go photo studio only (white background, no 3D): what `worker.py --kinds cutout` imports. No PyTorch, no TripoSR.
+# Not installed or run in the development environment (no PyPI there) — the first real run is on the server.
+numpy<2
+Pillow>=10.1
+scipy
+rembg[cpu]
+# optional: warns the seller about a hand on the product
+# mediapipe

@@ -1817,6 +1817,34 @@ test("Moderation: a store's new product and a review text wait for the team; rej
   } finally { CFG.productAutoApprove = true; }
 });
 
+test("AI photo studio alone (the default): 3D is off, the white background is prepared right after a photo is uploaded", async () => {
+  const M = CFG.model3d, keep = { ...M };
+  const W = (path, body, tok = "w-cut-only") => fetch(base + path, { method: "POST", headers: { authorization: "Bearer " + tok, "x-worker": "test-server", "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+  try {
+    assert.equal(keep.three, false, "3D is off unless MODEL3D_3D=1"); assert.equal(keep.autoCutout, true);
+    M.workerToken = "w-cut-only"; M.perDay = 100;
+    const seller = (await login("997770061")).data.token;
+    const st = await call("POST", "/api/seller/store", { name: "Белый фон", descr: "Магазин для проверки фотостудии без 3D", cats: ["build"], phone: "71 200 30 41", addr: "ул. Белая, 1", district: "chil" }, seller);
+    assert.equal((await call("PATCH", `/api/admin/stores/${st.data.store.id}`, { status: "active", contract_no: "T-41" }, globalThis.ADMIN)).status, 200);
+    const pid = (await call("POST", "/api/seller/products", { ru: "Кирпич для белого фона", cat: "build", sub: "brick", unit: "pc", price: 1500, stock: 100, kg: 3 }, seller)).data.product.id;
+    const cfg = (await call("GET", "/api/config")).data;
+    assert.equal(cfg.model3d, true, "the studio is on"); assert.equal(cfg.model3d_3d, false, "3D is not offered");
+    const png = pngRGBA(96, 96, (x, y) => [180, 90 + (y % 40), 60, 255]);
+    const up = await fetch(`${base}/api/seller/products/${pid}/photo`, { method: "POST", headers: { authorization: "Bearer " + seller, "content-type": "image/png" }, body: png }).then(r => r.json());
+    assert.equal(up.cutout.state, "pending", "the white background was queued by the upload itself");
+    assert.ok(!up.model3d || !up.model3d.state, "no 3D job");
+    const no3d = await call("POST", `/api/seller/products/${pid}/model3d`, {}, seller); assert.equal(no3d.status, 503); assert.equal(no3d.data.error, "model3d_off");
+    assert.equal((await (await W("/api/worker/model3d/next", { kinds: ["m3d"] })).json()).job, null, "a 3D-only worker gets nothing");
+    const nx = await (await W("/api/worker/model3d/next", { kinds: ["m3d", "cutout"] })).json();
+    assert.equal(nx.job.kind, "cutout"); assert.equal(nx.job.product_id, pid);
+    M.autoCutout = false; // the owner can leave it to the button
+    const pid2 = (await call("POST", "/api/seller/products", { ru: "Кирпич без автофона", cat: "build", sub: "brick", unit: "pc", price: 1500, stock: 100, kg: 3 }, seller)).data.product.id;
+    const up2 = await fetch(`${base}/api/seller/products/${pid2}/photo`, { method: "POST", headers: { authorization: "Bearer " + seller, "content-type": "image/png" }, body: png }).then(r => r.json());
+    assert.ok(!up2.cutout || !up2.cutout.state, "CUTOUT_AUTO=0: nothing is queued until the seller asks");
+    assert.equal((await call("DELETE", `/api/seller/products/${pid}/cutout`, null, seller)).status, 200); // (the job this test took is not left in the queue)
+  } finally { Object.assign(M, keep); }
+});
+
 test("AI 3D model from one photo: our own worker pulls jobs, the GLB is checked, the seller publishes, buyers get it, the photo stays", async () => {
   const M = CFG.model3d, keep = { ...M };
   const W = (path, body, tok = "w-secret-123", raw = false) => fetch(base + path, { method: body === undefined ? "GET" : "POST", headers: { authorization: "Bearer " + tok, "x-worker": "test-mac", ...(raw ? { "content-type": "model/gltf-binary" } : body !== undefined ? { "content-type": "application/json" } : {}) }, body: raw ? body : body !== undefined ? JSON.stringify(body) : undefined });
@@ -1834,7 +1862,7 @@ test("AI 3D model from one photo: our own worker pulls jobs, the GLB is checked,
     const off = await call("POST", `/api/seller/products/${pid}/model3d`, {}, seller); assert.equal(off.status, 503); assert.equal(off.data.error, "model3d_off");
     assert.equal((await W("/api/worker/model3d/next", {})).status, 401);
     // 2) with a token: the seller asks → pending; a second ask does not queue twice; a wrong token is refused
-    M.workerToken = "w-secret-123";
+    M.workerToken = "w-secret-123"; M.three = true; M.autoCutout = false; // this test is about 3D: switched on here, and no white-background job of its own
     assert.equal((await call("GET", "/api/config")).data.model3d, true);
     const q1 = await call("POST", `/api/seller/products/${pid}/model3d`, {}, seller); assert.equal(q1.data.model3d.state, "pending"); assert.equal(q1.data.model3d.queue, 1);
     await call("POST", `/api/seller/products/${pid}/model3d`, {}, seller);
@@ -1906,7 +1934,7 @@ test("the Python AI 3D worker takes jobs from the queue, uploads a GLB, reports 
   const M = CFG.model3d, keep = { ...M };
   const py = (...args) => new Promise((ok, no) => { const ch = spawn("python3", [join(import.meta.dirname, "..", "ai3d", "tests", "worker_live.py"), base, "w-live-77", ...args], { env: { ...process.env, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" } }); let out = ""; ch.stdout.on("data", d => (out += d)); ch.stderr.on("data", d => (out += d)); ch.on("error", no); ch.on("close", code => ok({ code, out })); });
   try {
-    M.workerToken = "w-live-77"; M.perDay = 100;
+    M.workerToken = "w-live-77"; M.perDay = 100; M.three = true; M.autoCutout = false;
     const seller = (await login("997770041")).data.token;
     const st = await call("POST", "/api/seller/store", { name: "3D Worker", descr: "Магазин для проверки AI-воркера 3D", cats: ["build"], phone: "71 200 30 79", addr: "ул. Объёмная, 7", district: "chil" }, seller);
     assert.equal((await call("PATCH", `/api/admin/stores/${st.data.store.id}`, { status: "active", contract_no: "T-1" }, globalThis.ADMIN)).status, 200);
@@ -1954,7 +1982,7 @@ test("AI photo studio: white background, the product's pixels untouched, the ori
   const run = (file, ...args) => new Promise((ok, no) => { const ch = spawn("python3", [join(AI3D, file), ...args], { env }); let out = ""; ch.stdout.on("data", d => (out += d)); ch.stderr.on("data", d => (out += d)); ch.on("error", no); ch.on("close", code => ok({ code, out })); });
   const W = (path, body, extra = {}) => fetch(base + path, { method: body === undefined ? "GET" : "POST", headers: { authorization: "Bearer w-live-88", ...(Buffer.isBuffer(body) ? {} : body !== undefined ? { "content-type": "application/json" } : {}), ...extra }, body: Buffer.isBuffer(body) ? body : body !== undefined ? JSON.stringify(body) : undefined });
   try {
-    M.workerToken = "w-live-88"; M.perDay = 100;
+    M.workerToken = "w-live-88"; M.perDay = 100; M.three = true; M.autoCutout = false;
     const seller = (await login("997770051")).data.token;
     const st = await call("POST", "/api/seller/store", { name: "Фото Студия", descr: "Магазин для проверки AI-фотостудии", cats: ["build"], phone: "71 200 30 81", addr: "ул. Белая, 1", district: "chil" }, seller);
     assert.equal((await call("PATCH", `/api/admin/stores/${st.data.store.id}`, { status: "active", contract_no: "T-1" }, globalThis.ADMIN)).status, 200);

@@ -211,7 +211,7 @@ export function createApp(cfg, log = console) {
   r.get("/api/health", () => ({ ok: true, time: Date.now(), name: "imorat-api", version: PKG_VERSION, contract: API_CONTRACT, min_client: MIN_CLIENT }));
   r.get("/api/config", () => ({
     sms: sms.mode, google_client_id: cfg.google.clientId || null, apple_client_id: cfg.apple.clientId || null,
-    apple_redirect_uri: cfg.apple.redirectUri || null, ai: !!cfg.ai.key, yandex: !!cfg.yandex.token, pay_at_store: cfg.allowPayAtStore, discounts: cfg.discounts, model3d: !!cfg.model3d.workerToken, model3d_worker: model3d.workerOnline(),
+    apple_redirect_uri: cfg.apple.redirectUri || null, ai: !!cfg.ai.key, yandex: !!cfg.yandex.token, pay_at_store: cfg.allowPayAtStore, discounts: cfg.discounts, model3d: !!cfg.model3d.workerToken, model3d_3d: model3d.three(), model3d_worker: model3d.workerOnline(),
     payments: cfg.paymentsOnline, telegram_bot: tg.enabled ? tg.username || null : null, telegram_channel: /^@/.test(cfg.channel?.chat || "") ? cfg.channel.chat : null, push_key: push.publicKey,
     timers: cfg.timers, no_show: cfg.noShow, commission: cfg.commission, acquiring: cfg.acquiring, acquiring_by: cfg.acquiringBy, promo_months: cfg.promoMonths, demo: cfg.demoStores,
     ymaps_key: cfg.maps.jsKey || null, geo: geo.provider, bonus: cfg.bonus.enabled, // the site draws a Yandex map with the key; address search goes through /api/geo
@@ -916,6 +916,7 @@ export function createApp(cfg, log = console) {
     bumpCatalog();
     // a new photo makes an existing 3D model wrong: it goes; the seller asks for a new one with «Создать 3D с помощью AI»
     model3d.photoChanged(prod);
+    model3d.autoCutout(db.get("SELECT * FROM products WHERE id=?", prod.id), prod.store_id);
     const fresh = db.get("SELECT * FROM products WHERE id=?", prod.id);
     return { img: mediaUrl("/uploads/" + name), model3d: model3d.out(fresh), cutout: model3d.outCut(fresh) };
   });

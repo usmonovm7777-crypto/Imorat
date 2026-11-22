@@ -68,6 +68,8 @@ export function loadConfig(env = process.env) {
        The worker pulls jobs with this token; without it the feature is off. A strong random value, e.g. `openssl rand -hex 32`. */
     model3d: {
       workerToken: env.MODEL3D_WORKER_TOKEN || "",
+      three: env.MODEL3D_3D === "1",                            // 3D models are off unless asked for: the owner wants the white background only (it needs no graphics card)
+      autoCutout: env.CUTOUT_AUTO !== "0",                      // the white background is prepared right after a photo is uploaded; the seller still confirms it
       perDay: Number(env.MODEL3D_PER_STORE_DAY) || 30,          // models a store may order per day
       maxQueue: Number(env.MODEL3D_MAX_QUEUE) || 200,           // waiting jobs at most
       jobTimeoutMs: Number(env.MODEL3D_JOB_TIMEOUT_MS) || 20 * 60_000, // a job the worker did not finish goes back to the queue

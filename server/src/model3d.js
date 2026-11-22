@@ -51,6 +51,7 @@ export function registerModel3d({ r, db, cfg, needSeller, lim, mediaUrl, bumpCat
   /* seller: queue a model for the current photo; the same product never has two jobs at once */
   function enqueue(prod, storeId, kind = "m3d") {
     if (!on()) throw new HttpError(503, "model3d_off", "The AI worker is not connected on this server (MODEL3D_WORKER_TOKEN)");
+    if (kind === "m3d" && !M.three) throw new HttpError(503, "model3d_off", "3D models are switched off on this server (MODEL3D_3D=1 turns them on)");
     const photo = srcPhoto(prod);
     if (!photo?.startsWith("/uploads/")) throw bad("no_photo", "Upload a photo of the product first");
     const act = activeJob(prod.id, kind);
@@ -136,7 +137,7 @@ export function registerModel3d({ r, db, cfg, needSeller, lim, mediaUrl, bumpCat
   r.post("/api/worker/model3d/next", async req => {
     needWorker(req); sweep();
     const b = await readJson(req).catch(() => ({}));
-    const kinds = (Array.isArray(b?.kinds) ? b.kinds : ["m3d"]).filter(k => KINDS.includes(k)); // an older worker asks for 3D jobs only
+    const kinds = (Array.isArray(b?.kinds) ? b.kinds : ["m3d"]).filter(k => KINDS.includes(k) && (k !== "m3d" || M.three)); // an older worker asks for 3D jobs only; with 3D switched off no such job is handed out
     if (!kinds.length) return { job: null };
     const job = db.tx(() => {
       const j = db.get(`SELECT * FROM m3d_jobs WHERE status='pending' AND kind IN (${kinds.map(() => "?").join(",")}) ORDER BY id LIMIT 1`, ...kinds); if (!j) return null;
@@ -234,7 +235,10 @@ export function registerModel3d({ r, db, cfg, needSeller, lim, mediaUrl, bumpCat
     bumpCatalog();
     return fresh(pid);
   }
-  return { photoChanged, out, outCut, on, workerOnline, lookSource, copyLook, sweep, catalogUrl: p => (p.m3d && p.m3d_state === "published" ? mediaUrl(p.m3d) : undefined) };
+  /* a photo has just been uploaded: the white background is prepared without the seller looking for the button (the result waits
+     for their «Использовать»). The daily cap and a full queue simply leave it to the button. */
+  function autoCutout(prod, storeId) { if (!on() || !M.autoCutout) return; try { sweep(); enqueue(prod, storeId, "cutout"); } catch (e) { if (!(e instanceof HttpError)) log.warn("[cutout] auto", e.message); } }
+  return { photoChanged, autoCutout, three: () => on() && !!M.three, out, outCut, on, workerOnline, lookSource, copyLook, sweep, catalogUrl: p => (p.m3d && p.m3d_state === "published" ? mediaUrl(p.m3d) : undefined) };
 }
 
 /* A lossless image: a PNG (signature + IHDR) or a WebP whose first chunk is VP8L (lossless) — a lossy WebP (VP8) or a JPEG would
