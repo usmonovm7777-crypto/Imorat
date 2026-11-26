@@ -233,6 +233,12 @@ html[lang="ru"] #intro .itx small [lang="ru"], html[lang="uz"] #intro .itx small
 #intro.out .iapp, #intro.out .itx { animation: ioFade .26s ease forwards; } /* the icon and the name leave when the page is ready, not on a clock: on a slow network they stay until then */
 #intro .itx b { font-family: var(--f-display); font-weight: 700; font-size: calc(var(--t) * .4); line-height: 1.1; letter-spacing: -.03em; color: #fff; white-space: nowrap; animation: itxIn .5s cubic-bezier(.2, .8, .2, 1) .26s both; }
 #intro .itx b em { font-style: normal; margin-left: .2em; opacity: .78; }
+/* name preview: the start screen's name is in the page's markup, so a candidate name is drawn over it by the styles (no flash of the real one) */
+html[data-brand] #intro .itx b { font-size: 0; } html[data-brand] #intro .itx b em { display: none; }
+html[data-brand] #intro .itx b::before, html[data-brand] #intro .itx b::after { font-size: calc(var(--t) * .4); }
+html[data-brand] #intro .itx b::after { opacity: .78; } html.boot-plain[data-brand] #intro .itx b::after { color: var(--accent); opacity: 1; }
+html[data-brand="brikon"] #intro .itx b::before { content: "Bri"; } html[data-brand="brikon"] #intro .itx b::after { content: "kon"; }
+html[data-brand="binofix"] #intro .itx b::before { content: "Bino"; } html[data-brand="binofix"] #intro .itx b::after { content: "fix"; }
 #intro .itx small { font-size: 13px; color: rgb(255 255 255 / .86); animation: itsIn .42s ease-out .44s both; }
 /* the opening: a hole in the orange grows from the centre until the app fills the screen */
 #intro.open { -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--ir), #000 calc(var(--ir) + .5px)); mask-image: radial-gradient(circle at 50% 50%, transparent var(--ir), #000 calc(var(--ir) + .5px)); animation: irGrow .62s cubic-bezier(.65, 0, .25, 1) forwards; }
@@ -246,6 +252,15 @@ html[lang="ru"] #intro .itx small [lang="ru"], html[lang="uz"] #intro .itx small
 @keyframes inSkip { to { opacity: 0; visibility: hidden; } }
 .logo b { font-family: var(--f-display); font-weight: 700; font-size: 19px; letter-spacing: -.03em; }
 .logo b em { font-style: normal; color: var(--accent); margin-left: .2em; }
+.logo b.one em { margin-left: 0; } /* a one-word name (name preview): the coloured half follows without a gap */
+/* name preview switch (?brand=…): three candidates, the current one filled */
+.brand-pv { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(16px + var(--nav-h, 0px)); z-index: 34; display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0,0,0,.16); font-size: 13px; }
+.brand-pv span { padding: 0 6px 0 10px; color: var(--muted); }
+.brand-pv button { padding: 8px 12px; border-radius: 999px; font-weight: 700; color: var(--ink); }
+.brand-pv button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+html.kb .brand-pv { display: none; }
+@media (max-width: 760px) { .brand-pv { left: 50%; translate: -50% 0; bottom: calc(var(--nav-h, 0px) + 62px); white-space: nowrap; } .brand-pv span { display: none; } .brand-pv button { padding: 8px 12px; } } /* above the demo pill */
+.brand-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 2px 2px; } .brand-row .logo b { font-size: 22px; } .brand-row .logo-mark { width: 34px; height: 34px; } .brand-row small { color: var(--muted); font-size: 12px; text-align: right; }
 .cat-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: var(--accent-ink); border-radius: 12px; padding: 10px 16px; font-weight: 600; flex: none; }
 .cat-btn:hover { filter: brightness(1.08); }
 /* search suggestions */
@@ -2352,6 +2367,7 @@ select { max-width: 100%; }
   if (vp && !/maximum-scale/.test(vp.content) && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))) vp.content += ",maximum-scale=1";
   var get = function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   var lg = (location.search.match(/[?&]lang=(ru|uz|en)\b/) || [])[1] || get("imorat.lang", "ru"); de.lang = lg === "uz" || lg === "en" ? lg : "ru";
+  var bq = ((location.search.match(/[?&]brand=(brikon|binofix|qurilish)\b/i) || [])[1] || "").toLowerCase(); if (bq && bq !== "qurilish") de.setAttribute("data-brand", bq); // name preview (see BRANDS): the start screen below gets the candidate name from the styles, before the page script is here
   var th = get("imorat.theme", "auto"); if (th === "dark" || th === "light") de.setAttribute("data-theme", th);
   var app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   var mo = new Date().getMonth(); if ((mo >= 10 || mo === 0) && get("imorat.snow", "on") !== "off") de.classList.add("xmas"); // the New Year look from the first frame (snowDecor() in the page script decides the same way)
@@ -2372,7 +2388,7 @@ select { max-width: 100%; }
   if (!window.__pre && aj) { var al = document.createElement("link"); al.rel = "preload"; al.as = "script"; al.href = aj.getAttribute("href"); document.head.appendChild(al); }
   var seen = false; try { seen = sessionStorage.getItem("imorat.intro") === "1"; } catch (e) {}
   var m = document.querySelector('meta[name="theme-color"]:not([media])'); if (!m) { m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); }
-  if (!/[?&]intro=1/.test(location.search) && (matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.webdriver || !app)) { // no animation: the still mark, the header's colour at once. The launch animation belongs to the installed app; in a browser tab the page itself is the first thing seen
+  if (!bq && !/[?&]intro=1/.test(location.search) && (matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.webdriver || !app)) { // no animation: the still mark, the header's colour at once. The launch animation belongs to the installed app; in a browser tab the page itself is the first thing seen
     de.classList.add("boot-plain"); m.content = th === "dark" || (th !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "#1D1A17" : "#FFFFFF"; return;
   }
   de.classList.add("intro-on"); m.content = "#F2661C";
@@ -2457,9 +2473,16 @@ const langFile = (src, done) => new Promise(res => { const sc = document.createE
 let enReady = !EN_FILE || Object.keys(EN).length > 0, enWait = null, uzReady = !UZ_FILE || !!LT.uz, uzWait = null;
 const needEN = () => enReady ? Promise.resolve(true) : (enWait ||= langFile(EN_FILE, () => { Object.assign(EN, window.IMORAT_EN || {}); LT.en = window.IMORAT_ENT || null; enReady = true; skIdx = new WeakMap(); }).then(ok => { if (!ok) enWait = null; return ok; })); // the search index is rebuilt with the English names
 const needUZ = () => uzReady ? Promise.resolve(true) : (uzWait ||= langFile(UZ_FILE, () => { LT.uz = window.IMORAT_UZ || null; uzReady = true; }).then(ok => { if (!ok) uzWait = null; return ok; }));
+/* Name preview. The owner is choosing between names: ?brand=brikon | binofix | qurilish shows this same site under one of them — the word in the
+   logo, the tab title and the name inside the interface texts — with a small switch to flip between the three. Nothing is renamed for good: without
+   the parameter the site is Quriliş Go; documents (legal pages), receipts and the server keep the real name. */
+const BRANDS = { qurilish: { name: "Quriliş Go", a: "Quriliş", b: "go", gap: true }, brikon: { name: "Brikon", a: "Bri", b: "kon" }, binofix: { name: "Binofix", a: "Bino", b: "fix" } };
+const BRAND_ID = (() => { try { const b = (new URLSearchParams(location.search).get("brand") || "").toLowerCase(); return BRANDS[b] ? b : ""; } catch { return ""; } })();
+const BRAND = BRANDS[BRAND_ID || "qurilish"];
+const brandTxt = BRAND_ID && BRAND_ID !== "qurilish" ? s => typeof s === "string" && s.includes("Quriliş Go") ? s.replaceAll("Quriliş Go", BRAND.name) : s : s => s;
 const L = (ru, uz, en) => {
   if (typeof uz === "number") { en = LT.en ? LT.en[uz] ?? undefined : undefined; uz = LT.uz ? LT.uz[uz] : ru; } // a row of the tables (built site); without the table yet — Russian
-  return lang === "uz" ? uzNew(uz) : lang === "en" ? (en ?? EN[ru] ?? ru) : ru;
+  return brandTxt(lang === "uz" ? uzNew(uz) : lang === "en" ? (en ?? EN[ru] ?? ru) : ru);
 };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -3245,7 +3268,7 @@ const HERO_SITE = (() => {
    away at once or played to the end: the icon and the name have been up since the first paint, so on a slow network the
    app opens as soon as it is ready, and on a fast one after the usual 1.8 s. */
 function showIntro() {
-  const force = /[?&]intro=1/.test(location.search);
+  const force = /[?&]intro=1/.test(location.search) || !!BRAND_ID; // a name preview opens with the app's start screen: that is where the name is largest
   let seen = false; try { seen = sessionStorage.getItem("imorat.intro") === "1"; sessionStorage.setItem("imorat.intro", "1"); } catch (e) {}
   const light = () => { document.documentElement.classList.remove("intro-on"); applyLook(); }; // the page colours and status bar back to the theme
   let el = $("#intro");
@@ -3266,6 +3289,7 @@ function showIntro() {
   el.addEventListener("click", () => { clearTimeout(t0); clearTimeout(t1); clearTimeout(t2); el.classList.add("skip"); light(); setTimeout(done, 350); }, { once: true }); // a tap opens at once
 }
 const markSVG = (cls = "logo-mark") => `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="23" fill="#F2661C"/><g fill="#fff" transform="translate(13.39 13.03) scale(.725)">${MARK_BRICKS}</g></svg>`;
+const logoHTML = () => `${markSVG()}<b${BRAND.gap ? "" : ' class="one"'}>${BRAND.a}<em>${BRAND.b}</em></b>`; // the mark and the name; the name comes from the name preview when one is on
 const mini = p => `<span class="mini studio" style="--h:${hueOf(p)}">${art(p, "", false, "t")}</span>`;
 
 /* ================= Bundles ================= */
@@ -3724,7 +3748,7 @@ function renderHeader() {
   $("#hdr").innerHTML = `
   <div class="wrap hdr-row">${abTop}
     <button class="menu-btn" type="button" data-act="widgets" aria-label="${L("Инструменты: калькуляторы, Usta AI, дизайнер, доставка", "Asboblar: kalkulyatorlar, Usta AI, dizayner, yetkazish", "Tools: calculators, Usta AI, designer, delivery")}" title="${L("Инструменты", "Asboblar", "Tools")}">${ui("menu", 22)}<span class="dot" aria-hidden="true" hidden></span></button>
-    <button class="logo" type="button" data-go="home" aria-label="Quriliş Go">${markSVG()}<b>Quriliş<em>go</em></b></button>${workChipHTML()}${API ? "" : `<span class="demo-badge" title="${L("Демо-режим: данные хранятся только в этом браузере, заказы и оплата не настоящие", "Demo rejim: ma’lumotlar faqat shu brauzerda, buyurtma va to‘lov haqiqiy emas", "Demo mode: data stays in this browser, orders and payments are not real")}">${L("демо", "demo", "demo")}</span>`}
+    <button class="logo" type="button" data-go="home" aria-label="${BRAND.name}">${logoHTML()}</button>${workChipHTML()}${API ? "" : `<span class="demo-badge" title="${L("Демо-режим: данные хранятся только в этом браузере, заказы и оплата не настоящие", "Demo rejim: ma’lumotlar faqat shu brauzerda, buyurtma va to‘lov haqiqiy emas", "Demo mode: data stays in this browser, orders and payments are not real")}">${L("демо", "demo", "demo")}</span>`}
     <button class="cat-btn" type="button" data-act="mega">${ui("grid", 18)}${L("Каталог", "Katalog")}</button>
     <div class="search" role="search">${ui("search", 18)}<input id="q" type="search" enterkeyhint="search" role="combobox" aria-controls="sugg" aria-expanded="false" aria-autocomplete="list" value="${esc(f.q)}" placeholder="${L("Цемент, смеситель, ламинат…", "Sement, aralashtirgich, laminat…")}" aria-label="${L("Поиск по каталогу", "Katalog bo‘yicha qidiruv")}" autocomplete="off"><div class="sugg" id="sugg" role="listbox" aria-label="${L("Подсказки поиска", "Qidiruv takliflari")}" hidden></div><span class="s-tools"><button class="s-ic" type="button" data-act="voice" ${SRec ? "" : "hidden"} aria-label="${L("Поиск голосом", "Ovozli qidiruv")}" title="${L("Поиск голосом", "Ovozli qidiruv")}">${ui("mic", 18)}</button><button class="s-ic" type="button" data-act="photo-search" ${photoAIon() ? "" : "hidden"} aria-label="${L("Поиск по фото", "Rasm bo‘yicha qidiruv")}" title="${L("Поиск по фото", "Rasm bo‘yicha qidiruv")}">${ui("camera", 18)}</button><button class="ask" type="button" data-act="ask-search" aria-label="${L("Спросить Usta AI", "Usta AI dan so‘rash", "Ask Usta AI")}">${ui("spark", 14)}<span class="t">${L("Спросить AI", "AI dan so‘rash", "Ask AI")}</span></button></span><input type="file" id="psFile" accept="image/*" hidden></div>
     <label class="where" title="${L("Район доставки", "Yetkazish tumani")}">${ui("pin", 16)}<span class="visually-hidden">${L("Район доставки", "Yetkazish tumani")}</span><select id="distSel">${DISTRICTS.map(d => `<option value="${d.id}" ${d.id === district ? "selected" : ""}>${L(d.ru, d.uz)}</option>`).join("")}</select></label>
@@ -3755,7 +3779,7 @@ function renderHeader() {
 function setDistrict(d, quiet) { district = d; LS.set("imorat.district", d); form.district = d; LS.set("imorat.form2", form); if (route.view === "home") updateEstimator(); if (!quiet) toast(L("Доставка в: ", "Yetkazish: ") + dName(d)); } // quiet: the search sheet shows the choice itself
 function renderFooter() {
   $("#foot").innerHTML = `<div class="wrap foot">
-    <div><button class="logo" type="button" data-go="home">${markSVG()}<b>Quriliş<em>go</em></b></button>
+    <div><button class="logo" type="button" data-go="home">${logoHTML()}</button>
       <p style="margin:10px 0 0;max-width:36ch">${(API ? (storeDelivers() ? L("Маркетплейс строительных магазинов Узбекистана: цены и наличие от самих магазинов, доставка магазином или самовывоз, оплата при получении, мастера и AI-помощник.", "O‘zbekiston qurilish do‘konlari marketpleysi: narx va mavjudlik do‘konlarning o‘zidan, do‘kon yetkazadi yoki olib ketish, olganda to‘lov, ustalar va AI yordamchi.", "A marketplace of Uzbekistan's building-supply stores: prices and stock from the stores themselves, store delivery or pickup, pay on receipt, pros and an AI assistant.") : L("Маркетплейс строительных магазинов Узбекистана: цены и наличие от самих магазинов, доставка Яндекса, мастера и AI-помощник.", "O‘zbekiston qurilish do‘konlari marketpleysi: narx va mavjudlik do‘konlarning o‘zidan, Yandex yetkazishi, ustalar va AI yordamchi.")) : L("Маркетплейс строительных магазинов Узбекистана. Демонстрационная версия: магазины, цены и доставка показаны для примера.", "O‘zbekiston qurilish do‘konlari marketpleysi. Namunaviy versiya: do‘konlar, narxlar va yetkazish misol uchun ko‘rsatilgan."))}</p>
       <p class="num" style="margin:10px 0 0">+998 71 200 00 00 · 08:00–22:00</p>
       </div>
@@ -4188,6 +4212,8 @@ document.addEventListener("click", e => { // seller tab bar: open the cabinet (i
   sellerTab = id; LS.set("imorat.sellerTab", id); renderTabbar();
   if (t) window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - 12, behavior: animOK() ? "smooth" : "auto" });
 });
+/* name preview on a phone: the phone's home has no logo (a search bar instead), so the candidate name gets a line of its own at the top — only with ?brand=… */
+const brandRowHTML = () => BRAND_ID && isPhone() ? `<div class="brand-row"><span class="logo">${logoHTML()}</span><small>${L("Строительные магазины Ташкента", "Toshkent qurilish do‘konlari", "Tashkent building stores")}</small></div>` : "";
 function renderHome() {
   if (isPhone() && homeTab !== "goods") { $("#app").innerHTML = (homeTab === "masters" ? homeMastersHTML() : homeServicesHTML()) + demoFloat(); return; }
   if (preLaunch()) return renderHomeLaunch();
@@ -4201,7 +4227,7 @@ function renderHome() {
   const asks = [L("Что нужно для ремонта ванной 4 м²?", "4 m² vannaxona ta’miri uchun nima kerak?"), L("Какой ламинат выбрать в детскую?", "Bolalar xonasiga qaysi laminat?"), L("Чем утеплить дом к зиме?", "Uyni qishga nima bilan issiqlash kerak?")];
   $("#app").innerHTML = `
   <div class="wrap">
-    ${activityHTML()}
+    ${activityHTML()}${brandRowHTML()}
     <nav class="qcats" aria-label="${L("Разделы каталога", "Katalog bo‘limlari")}">${CATS.map(c => `<button type="button" data-go="cat-${c.id}"><span class="qc-i">${ic(c.icon)}</span><span>${L(c.ru, c.uz)}</span></button>`).join("")}<button type="button" data-go="catalog"><span class="qc-i all">${ui("grid", 22)}</span><span>${L("Весь каталог", "Butun katalog")}</span></button></nav>
     <section class="hero" data-w="hero"><i class="hero-glow" aria-hidden="true"></i>${HERO_SITE}
       <div class="hero-l">
@@ -5500,7 +5526,7 @@ function renderLoginPage(kind) {
   const pts = staff ? [L("Анкеты магазинов и мастеров, встречи и договоры", "Do‘kon va usta anketalari, uchrashuv va shartnomalar", "Store and pro applications, meetings and contracts"), L("Жалобы по заказам и поддержка покупателей", "Buyurtma shikoyatlari va xaridorlarni qo‘llab-quvvatlash", "Order complaints and buyer support"), L("Цифры, финансы и сотрудники — у владельца", "Raqamlar, moliya va xodimlar — egasida", "Figures, finance and staff — for the owner")]
     : [L("Магазин: заказы, товары и цены, финансы", "Do‘kon: buyurtmalar, mahsulot va narxlar, moliya", "Store: orders, goods and prices, finance"), L("Мастер: заявки клиентов, анкета и фото работ", "Usta: mijoz so‘rovlari, anketa va ish rasmlari", "Pro: client requests, profile and photos of work"), L("Маркетплейс — одной кнопкой, когда нужно что-то купить", "Marketpleys — biror narsa kerak bo‘lsa bir tugma bilan", "The marketplace is one button away when you need to buy")];
   $("#app").innerHTML = `<div class="wrap lp"><div class="lp-info">
-      <span class="logo" aria-hidden="true">${markSVG()}<b>Quriliş<em>go</em></b></span>
+      <span class="logo" aria-hidden="true">${logoHTML()}</span>
       <h1 class="h-l">${staff ? L("Панель Quriliş Go", "Quriliş Go paneli", "Quriliş Go panel") : L("Кабинет продавца и мастера", "Sotuvchi va usta kabineti", "Seller and pro cabinet")}</h1>
       <ul class="lp-list">${pts.map(x => `<li>${ui("check", 16)}<span>${x}</span></li>`).join("")}</ul>
       <p class="mu">${staff ? L("Продавцы и мастера входят на своей странице:", "Sotuvchi va ustalar o‘z sahifasida kiradi:", "Sellers and pros sign in on their own page:") : L("Покупаете для себя?", "O‘zingiz uchun xarid qilasizmi?", "Buying for yourself?")} ${staff ? `<button class="lnk" type="button" data-go="partner">${L("вход для продавцов и мастеров", "sotuvchi va ustalar uchun kirish", "sign-in for sellers and pros")}</button>` : `<button class="lnk" type="button" data-go="home">${L("Перейти в маркетплейс", "Marketpleysga o‘tish", "Go to the marketplace")}</button>`}</p>
@@ -11523,7 +11549,17 @@ const bootMark = n => { try { performance.mark("qg:" + n); } catch {} }; // wher
    half-built page must not be seen. */
 function bootRender() { showIntro(); renderAll(); bootDone(); }
 function bootDone() { bootMark("rendered"); document.documentElement.classList.remove("boot", "pre"); try { window.__snap && window.__snap(); } catch {} } // tools/prerender.js takes the ready first screen here: the home is rendered, the blocks below the first screen are still held back
+/* the name preview's switch: only with ?brand=… in the address; a tap reloads the same place under another name */
+function brandSwitch() {
+  if (!BRAND_ID || $("#brandPv")) return;
+  document.title = BRAND.name;
+  const el = document.createElement("div"); el.id = "brandPv"; el.className = "brand-pv"; el.setAttribute("role", "group"); el.setAttribute("aria-label", L("Название — предпросмотр", "Nom — oldindan ko‘rish", "Name preview"));
+  el.innerHTML = `<span>${L("Название", "Nom", "Name")}</span>` + Object.entries(BRANDS).map(([id, b]) => `<button type="button" data-brand="${id}" aria-pressed="${id === BRAND_ID}">${esc(b.name)}</button>`).join("");
+  el.addEventListener("click", e => { const b = e.target.closest("[data-brand]"); if (!b || b.dataset.brand === BRAND_ID) return; const q = new URLSearchParams(location.search); q.set("brand", b.dataset.brand); location.search = "?" + q; });
+  document.body.appendChild(el);
+}
 function bootRest() {
+  brandSwitch();
   if (!enReady) setTimeout(needEN, 6000); // the English dictionary for the search, once the page has settled
   renderCmpBar();
   apiBoot();
